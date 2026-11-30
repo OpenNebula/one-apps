@@ -1,6 +1,7 @@
 Write-Host "Installing OneContext"
 # Get the path to the MSI installer
-$InstallerPath = Get-ChildItem -Path "A:\one-context-*.msi" -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName
+$MediaRoot = Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent
+$InstallerPath = Get-ChildItem -Path (Join-Path -Path $MediaRoot -ChildPath "one-context-*.msi") -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName
 if (!$InstallerPath) {
     throw "OneContext MSI installer not found"
 }
