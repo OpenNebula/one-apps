@@ -21,7 +21,8 @@ if (!(Test-Path -Path $ScriptsRoot)) {
 
 Write-host "Running scripts from: $ScriptsRoot"
 
-$progressFilePath = Join-Path -Path $ScriptsRoot -ChildPath "progress.json"
+# keep the progress file on the system drive, the scripts root may be read-only (CD-ROM)
+$progressFilePath = Join-Path -Path $env:SYSTEMDRIVE -ChildPath "progress-$(Split-Path -Path $ScriptsRoot -Leaf).json"
 
 # get script files
 if (Test-Path -Path $progressFilePath) {

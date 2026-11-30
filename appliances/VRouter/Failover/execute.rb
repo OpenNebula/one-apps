@@ -11,6 +11,8 @@ module Failover
     SERVICES = {
         'one-router4' => { _ENABLED: 'ONEAPP_VNF_ROUTER4_ENABLED', fallback: VROUTER_ID.nil? ? 'NO' : 'YES' },
 
+        'one-router6' => { _ENABLED: 'ONEAPP_VNF_ROUTER6_ENABLED' },
+
         'one-nat4'    => { _ENABLED: 'ONEAPP_VNF_NAT4_ENABLED' },
 
         'one-lvs'     => { _ENABLED: 'ONEAPP_VNF_LB_ENABLED' },
@@ -26,7 +28,9 @@ module Failover
         'one-dhcp4v2' => { _ENABLED: 'ONEAPP_VNF_DHCP4_ENABLED' },
         'coredhcp'    => { _ENABLED: 'ONEAPP_VNF_DHCP4_ENABLED', dependency: true },
 
-        'one-wg'      => { _ENABLED: 'ONEAPP_VNF_WG_ENABLED' }
+        'one-wg'      => { _ENABLED: 'ONEAPP_VNF_WG_ENABLED' },
+
+        'one-gre'     => { _ENABLED: 'ONEAPP_VNF_GRE_ENABLED' }
     }
 
     FIFO_PATH  = '/run/keepalived/vrrp_notify_fifo.sock'
