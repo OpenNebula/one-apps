@@ -187,7 +187,7 @@ check_internet_access() {
 install_requirements(){
     export DEBIAN_FRONTEND=noninteractive
 
-    apt-get update && apt-get install openssl ca-certificates curl gnupg docker.io docker-compose -y
+    apt-get update && apt-get install openssl ca-certificates curl gnupg docker.io docker-compose-v2 -y
 
     if [ $? -eq 0 ]; then
         msg info "Dependencies installation finished successfully. Running extra checks..."
@@ -227,13 +227,13 @@ check_docker() {
 }
 
 check_docker_compose() {
-    msg info "Checking if docker-compose is installed..."
+    msg info "Checking if docker compose is installed..."
 
-    if ! command -v docker-compose &> /dev/null; then
-        msg error "docker-compose could not be found, aborting..."
+    if ! docker compose version &> /dev/null; then
+        msg error "docker compose could not be found, aborting..."
         exit 1
     else
-        msg info "docker-compose is installed"
+        msg info "docker compose is installed"
         return 0
     fi
 }

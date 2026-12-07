@@ -19,23 +19,23 @@ $(DISTROS) $(SERVICES): %: packer-%
 packer-%: $(DIR_EXPORT)/%.qcow2
 	@$(INFO) "Packer $* done"
 
-packer-service_Wordpress: packer-alma8 $(DIR_EXPORT)/service_Wordpress.qcow2
+packer-service_Wordpress: packer-alma10 $(DIR_EXPORT)/service_Wordpress.qcow2
 	@$(INFO) "Packer service_Wordpress done"
 
-# Define if your appliance depends on a distro. This example builds on top of alma8 packer build
-packer-service_example: packer-alma8 $(DIR_EXPORT)/service_example.qcow2
+# Define if your appliance depends on a distro. This example builds on top of alma10 packer build
+packer-service_example: packer-alma10 $(DIR_EXPORT)/service_example.qcow2
 	@$(INFO) "Packer service_example done"
 
-packer-service_VRouter: packer-alpine321 $(DIR_EXPORT)/service_VRouter.qcow2
+packer-service_VRouter: packer-alpine324 $(DIR_EXPORT)/service_VRouter.qcow2
 	@$(INFO) "Packer service_VRouter done"
 
-packer-service_VRouter.aarch64: packer-alpine321.aarch64 $(DIR_EXPORT)/service_VRouter.aarch64.qcow2
+packer-service_VRouter.aarch64: packer-alpine324.aarch64 $(DIR_EXPORT)/service_VRouter.aarch64.qcow2
 	@$(INFO) "Packer service_VRouter.aarch64 done"
 
-packer-service_Harbor: packer-ubuntu2204 $(DIR_EXPORT)/service_Harbor.qcow2
+packer-service_Harbor: packer-ubuntu2604 $(DIR_EXPORT)/service_Harbor.qcow2
 	@$(INFO) "Packer service_Harbor done"
 
-packer-service_MinIO: packer-ubuntu2204 $(DIR_EXPORT)/service_MinIO.qcow2
+packer-service_MinIO: packer-ubuntu2604 $(DIR_EXPORT)/service_MinIO.qcow2
 	@$(INFO) "Packer service_MinIO done"
 
 packer-service_OneKE: packer-ubuntu2204oneke $(DIR_EXPORT)/service_OneKE.qcow2 $(DIR_EXPORT)/service_OneKE_storage.qcow2
@@ -47,7 +47,7 @@ packer-capone: packer-ubuntu2204oneke $(DIR_EXPORT)/capone.qcow2
 packer-service_SlurmController: packer-ubuntu2604 $(DIR_EXPORT)/service_SlurmController.qcow2
 	@$(INFO) "Packer service_SlurmController done"
 
-packer-service_Nim: packer-ubuntu2404 $(DIR_EXPORT)/service_Nim.qcow2
+packer-service_Nim: packer-ubuntu2604 $(DIR_EXPORT)/service_Nim.qcow2
 	@$(INFO) "Packer service_Nim done"
 
 packer-service_SlurmController.aarch64: packer-ubuntu2604.aarch64 $(DIR_EXPORT)/service_SlurmController.aarch64.qcow2
@@ -67,22 +67,22 @@ packer-service_OneKEa: PKR_VAR_airgapped := YES
 packer-service_OneKEa: packer-ubuntu2204oneke $(DIR_EXPORT)/service_OneKEa.qcow2 $(DIR_EXPORT)/service_OneKE_storage.qcow2
 	@$(INFO) "Packer service_OneKEa done"
 
-packer-service_Vllm: packer-ubuntu2404 $(DIR_EXPORT)/service_Vllm.qcow2
+packer-service_Vllm: packer-ubuntu2604 $(DIR_EXPORT)/service_Vllm.qcow2
 	@$(INFO) "Packer service_Vllm done"
-packer-service_Vllm.aarch64: packer-ubuntu2404.aarch64 $(DIR_EXPORT)/service_Vllm.aarch64.qcow2
+packer-service_Vllm.aarch64: packer-ubuntu2604.aarch64 $(DIR_EXPORT)/service_Vllm.aarch64.qcow2
 
 	@$(INFO) "Packer service_Vllm.aarch64 done"
 
-packer-service_Capi: packer-ubuntu2404 $(DIR_EXPORT)/service_Capi.qcow2
+packer-service_Capi: packer-ubuntu2604 $(DIR_EXPORT)/service_Capi.qcow2
 	@$(INFO) "Packer service_Capi done"
 
-packer-service_Capi.aarch64: packer-ubuntu2404.aarch64 $(DIR_EXPORT)/service_Capi.aarch64.qcow2
+packer-service_Capi.aarch64: packer-ubuntu2604.aarch64 $(DIR_EXPORT)/service_Capi.aarch64.qcow2
 	@$(INFO) "Packer service_Capi.aarch64 done"
 
-packer-service_OneKS: packer-alpine321 $(DIR_EXPORT)/service_OneKS.qcow2
+packer-service_OneKS: packer-alpine324 $(DIR_EXPORT)/service_OneKS.qcow2
 	@$(INFO) "Packer service_OneKS done"
 
-packer-service_OneKS.aarch64: packer-alpine321.aarch64 $(DIR_EXPORT)/service_OneKS.aarch64.qcow2
+packer-service_OneKS.aarch64: packer-alpine324.aarch64 $(DIR_EXPORT)/service_OneKS.aarch64.qcow2
 	@$(INFO) "Packer service_OneKS.aarch64 done"
 
 # run packer build for given distro or service

@@ -48,14 +48,8 @@ service_install()
 {
     mkdir -p "$ONE_SERVICE_SETUP_DIR"
 
-    msg info "Enable EPEL repository"
-    if ! yum install -y --setopt=skip_missing_names_on_install=False epel-release ; then
-        msg error "Failed to enable EPEL repository"
-        exit 1
-    fi
-
     msg info "Install required packages"
-    if ! yum install -y --setopt=skip_missing_names_on_install=False mariadb mariadb-server expect ; then
+    if ! yum install -y --setopt=skip_missing_names_on_install=False mariadb mariadb-server ; then
         msg error "Package(s) installation failed"
         exit 1
     fi
@@ -152,7 +146,7 @@ db_reset_root_password()
 
     # start db in single-user mode
     msg info "Starting db in single-user mode"
-    mysqld_safe --skip-grant-tables --skip-networking &
+    mariadbd-safe --skip-grant-tables --skip-networking &
 
     # waiting for db to start
     msg info "Waiting for single-user db to start..."
@@ -170,7 +164,7 @@ FLUSH PRIVILEGES;
 EOF
 
     msg info "Root password changed - stopping single-user mode"
-    kill $(cat /var/run/mariadb/mariadb.pid)
+    kill $(cat /run/mariadb/mariadb.pid)
 
     # waiting for shutdown
     msg info "Waiting for db to shutdown..."
@@ -226,31 +220,15 @@ EOF
     msg info "Starting db for the last time"
     systemctl restart mariadb
 
-    # secure db
+    # secure db (same steps as mysql_secure_installation, whose interactive
+    # prompts differ between MariaDB versions)
     msg info "Securing db"
-    LANG=C expect -f - <<EOF
-set timeout 10
-spawn mysql_secure_installation
-
-expect "Enter current password for root (enter for none):"
-send "${ONEAPP_DB_ROOT_PASSWORD}\n"
-
-expect "Set root password?"
-send "n\n"
-
-expect "Remove anonymous users?"
-send "Y\n"
-
-expect "Disallow root login remotely?"
-send "Y\n"
-
-expect "Remove test database and access to it?"
-send "Y\n"
-
-expect "Reload privilege tables now?"
-send "Y\n"
-
-expect eof
+    mysql -u root -p"${ONEAPP_DB_ROOT_PASSWORD}" <<'EOF'
+DELETE FROM mysql.global_priv WHERE User='';
+DELETE FROM mysql.global_priv WHERE User='root' AND Host NOT IN ('localhost', '127.0.0.1', '::1');
+DROP DATABASE IF EXISTS test;
+DELETE FROM mysql.db WHERE Db='test' OR Db='test\\_%';
+FLUSH PRIVILEGES;
 EOF
 
     msg info "Preparing database and passwords"
@@ -263,8 +241,8 @@ EOF
 
 is_mariadb_up()
 {
-    if [ -f /var/run/mariadb/mariadb.pid ] ; then
-        if kill -0 $(cat /var/run/mariadb/mariadb.pid) ; then
+    if [ -f /run/mariadb/mariadb.pid ] ; then
+        if kill -0 $(cat /run/mariadb/mariadb.pid) ; then
             return 0
         fi
     fi
