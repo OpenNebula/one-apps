@@ -174,17 +174,27 @@ module MgmtVRF
     #       network is reachable, and in the default VRF when that gives no answer. Every address ends up in a
     #       shell command, so only plain IPv4 and IPv6 notation is accepted.
     def onegate_rules
-        host = URI.parse(env(:ONEGATE_ENDPOINT, '').to_s).hostname.to_s
+        endpoint = URI.parse(env(:ONEGATE_ENDPOINT, '').to_s)
+        return [] unless endpoint.is_a?(URI::HTTP) && (1..65535).cover?(endpoint.port)
 
-        onegate_addresses(host).filter_map do |address|
+        onegate_addresses(endpoint.hostname.to_s).filter_map do |address|
             if IPV4_RE.match?(address)
-                "ip rule add pref #{RULE_PREF} to '#{address}/32' lookup #{VRF_TABLE}"
+                family, prefix = 'ip', 32
             elsif valid_ipv6?(address)
-                "ip -6 rule add pref #{RULE_PREF} to '#{address}/128' lookup #{VRF_TABLE}"
+                family, prefix = 'ip -6', 128
             else
                 msg :error, "MgmtVRF::execute: ignoring the address #{address[0, 40].inspect} of the OneGate host, no rule"
-                nil
+                next
             end
+
+            dst = "'#{address}/#{prefix}'"
+            # Prefer a directly connected data NIC when management only offers a default route.
+            <<~RULE
+                if #{family} route show table #{VRF_TABLE} match #{dst} | grep -Ev '^default([[:space:]]|$)' >/dev/null ||
+                   ! #{family} route show table main match #{dst} proto kernel | grep -E '^[0-9a-fA-F:.]+(/[0-9]+)? dev ' >/dev/null; then
+                    #{family} rule add pref #{RULE_PREF} iif lo to #{dst} ipproto tcp dport #{endpoint.port} lookup #{VRF_TABLE}
+                fi
+            RULE
         end.uniq
     rescue URI::InvalidURIError
         []

@@ -225,13 +225,34 @@ RSpec.describe self do
         it 'should route the OneGate IPv4 address through the VRF table' do
             cmds = run_execute(mgmt.merge('ONEGATE_ENDPOINT' => 'http://10.0.2.2:5030'))
 
-            expect(cmds).to include("ip rule add pref 100 to '10.0.2.2/32' lookup 1000")
+            expect(cmds).to include("ip rule add pref 100 iif lo to '10.0.2.2/32' ipproto tcp dport 5030 lookup 1000")
+        end
+
+        it 'keeps a directly connected OneGate endpoint on the public NIC when management has only a default route' do
+            run_execute(mgmt.merge('ONEGATE_ENDPOINT' => 'https://192.168.150.1'))
+            guard = @scripts.join.lines.drop_while { |line| !line.include?('route show table 1000 match') }
+            guard = guard.take_while { |line| line.strip != 'fi' }.join + "fi\n"
+            ip_stub = <<~SH
+                ip() {
+                    case "$*" in
+                        *'show table 1000'*) echo "$management_route" ;;
+                        *'show table main'*) echo '192.168.150.0/24 dev eth0 proto kernel scope link' ;;
+                        'rule add'*) echo "$*" ;;
+                    esac
+                }
+            SH
+
+            lookup = lambda do |route|
+                IO.popen({ 'management_route' => route }, ['/bin/bash', '-ec', ip_stub + guard], &:read)
+            end
+            expect(lookup.call('default via 192.168.103.1 dev eth3')).to be_empty
+            expect(lookup.call('192.168.150.1 via 192.168.103.2 dev eth3')).to include('ipproto tcp dport 443')
         end
 
         it 'should route the OneGate IPv6 address through the VRF table' do
             cmds = run_execute(mgmt.merge('ONEGATE_ENDPOINT' => 'http://[fd00::1]:5030'))
 
-            expect(cmds).to include("ip -6 rule add pref 100 to 'fd00::1/128' lookup 1000")
+            expect(cmds).to include("ip -6 rule add pref 100 iif lo to 'fd00::1/128' ipproto tcp dport 5030 lookup 1000")
         end
 
         it 'should remove every former rule first so that running twice does not pile up rules' do
@@ -295,9 +316,9 @@ RSpec.describe self do
 
                 cmds = run_execute(mgmt.merge(endpoint))
 
-                expect(cmds).to include("ip rule add pref 100 to '10.0.2.2/32' lookup 1000",
-                                        "ip rule add pref 100 to '10.0.2.3/32' lookup 1000",
-                                        "ip -6 rule add pref 100 to 'fd00::1/128' lookup 1000")
+                expect(cmds).to include("ip rule add pref 100 iif lo to '10.0.2.2/32' ipproto tcp dport 5030 lookup 1000",
+                                        "ip rule add pref 100 iif lo to '10.0.2.3/32' ipproto tcp dport 5030 lookup 1000",
+                                        "ip -6 rule add pref 100 iif lo to 'fd00::1/128' ipproto tcp dport 5030 lookup 1000")
             end
 
             it 'should resolve the name only after the NIC moved into the VRF, so that the lookup can go through it' do
@@ -318,7 +339,7 @@ RSpec.describe self do
 
                 cmds = run_execute(mgmt.merge(endpoint))
 
-                expect(cmds.grep(/ip (-6 )?rule add/)).to eq ["ip rule add pref 100 to '10.0.2.2/32' lookup 1000"]
+                expect(cmds.grep(/ip (-6 )?rule add/)).to eq ["ip rule add pref 100 iif lo to '10.0.2.2/32' ipproto tcp dport 5030 lookup 1000"]
                 expect(@scripts.join).not_to include('reboot')
             end
 
