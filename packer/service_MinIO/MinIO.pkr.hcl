@@ -18,7 +18,7 @@ source "qemu" "MinIO" {
   memory      = 2048
   accelerator = "kvm"
 
-  iso_url      = "export/ubuntu2204.qcow2"
+  iso_url      = "export/ubuntu2604.qcow2"
   iso_checksum = "none"
 
   headless = var.headless

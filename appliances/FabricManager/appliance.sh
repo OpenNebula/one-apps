@@ -89,8 +89,8 @@ PARTITION_TOOL_NAME="nv-partitioner" # The final name we want on the system
 PARTITION_TOOL_PATH="/usr/local/sbin/${PARTITION_TOOL_NAME}"
 PARTITION_TOOL_BUILD_DIR="/root/build-partition-tool" # Temporary build dir
 
-# NVIDIA repo key for Ubuntu 22.04
-CUDA_REPO_DEB="https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2204/x86_64/cuda-keyring_1.1-1_all.deb"
+# NVIDIA repo key for Ubuntu 24.04
+CUDA_REPO_DEB="https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/x86_64/cuda-keyring_1.1-1_all.deb"
 
 ###############################################################################
 ###############################################################################
