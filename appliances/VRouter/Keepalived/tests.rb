@@ -134,6 +134,14 @@ RSpec.describe self do
         ENV['ONEAPP_VNF_KEEPALIVED_ETH0_VRID'] = '30'
 
         ENV['ETH0_GATEWAY'] = '10.2.30.1'
+        ENV['ETH0_ROUTES'] = [
+            '172.22.224.0/19 via 10.2.30.1',
+            ' 172.23.0.0/16   via  10.2.30.1',
+            '172.24.0.0/99 via 10.2.30.1',
+            '172.25.0.0/16 via 999.2.30.1',
+            "172.26.0.0/16 via 10.2.30.1\n}"
+        ].join(',')
+        ENV['ETH1_ROUTES'] = '172.27.0.0/16 via 10.2.31.1'
 
         ENV['ONEAPP_VROUTER_ETH0_VIP0'] = '10.2.30.69'
         ENV['ONEAPP_VROUTER_ETH0_VIP1'] = '10.2.30.86'
@@ -192,6 +200,8 @@ RSpec.describe self do
                 }
                 virtual_routes {
                     0.0.0.0/0 via 10.2.30.1
+                    172.22.224.0/19 via 10.2.30.1 dev eth0
+                    172.23.0.0/16 via 10.2.30.1 dev eth0
                 }
             }
             vrrp_instance ETH3 {

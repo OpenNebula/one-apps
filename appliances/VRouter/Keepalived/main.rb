@@ -38,10 +38,15 @@ module Keepalived
                 extra_vips: [],
                 noip:       !@nics.include?(nic),
                 gw:         env("#{nic.upcase}_GATEWAY", ''),
-                gw_default: false
+                gw_default: false,
+                routes:     []
             }
         end.then do |vars|
             vars[:by_nic].each do |nic, opt|
+                # one-context installs routes for NICs with a regular IPv4 address.
+                if opt[:noip] && opt[:vips].any? { |vip| !vip.include?(':') }
+                    opt[:routes] = ipv4_routes(nic)
+                end
                 vars[:by_vrid][opt[:vrid]] ||= {}
                 vars[:by_vrid][opt[:vrid]][nic] = opt
             end
@@ -52,6 +57,22 @@ module Keepalived
                 vars[:by_nic][nic][:extra_vips] << "#{addr}/32"
             end
             vars
+        end
+    end
+
+    def ipv4_routes(nic)
+        env("#{nic.upcase}_ROUTES", '').split(',').each_with_object([]) do |route, routes|
+            match = /\A([0-9.]+(?:\/[0-9]{1,2})?)[ \t]+via[ \t]+([0-9.]+)\z/.match(route.strip)
+            next unless match
+
+            begin
+                IPAddr.new(match[1])
+                IPAddr.new(match[2])
+            rescue IPAddr::Error
+                next
+            end
+
+            routes << "#{match[1]} via #{match[2]} dev #{nic}"
         end
     end
 
@@ -176,9 +197,12 @@ module Keepalived
                 }<%- -%>
 
                 virtual_routes {
-            <%- nics.each do |_, opt| -%>
+            <%- nics.each_value do |opt| -%>
             <%- if opt[:gw_default] -%>
                     0.0.0.0/0 via <%= opt[:gw] %>
+            <%- end -%>
+            <%- opt[:routes].each do |route| -%>
+                    <%= route %>
             <%- end -%>
             <%- end -%>
                 }<%- -%>
