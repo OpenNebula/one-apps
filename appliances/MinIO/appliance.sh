@@ -39,15 +39,18 @@ ONE_SERVICE_PARAMS=(
 ### Appliance metadata ###############################################
 
 # Appliance metadata
-# See https://github.com/minio/minio/tags for MinIO releases
+# Upstream minio/minio is archived and dl.min.io no longer serves packages. The
+# server is installed from Silo, the maintained and data/API compatible fork.
+# See https://github.com/pgsty/silo/releases for releases
 ONE_SERVICE_NAME='Service MinIO - KVM'
-ONE_SERVICE_VERSION='RELEASE.2024-10-02T17-50-41Z'
+ONE_SERVICE_VERSION='RELEASE.2026-11-12T00-00-00Z'
 ONE_SERVICE_BUILD=$(date +%s)
 ONE_SERVICE_SHORT_DESCRIPTION='Appliance with preinstalled MinIO for KVM hosts'
 ONE_SERVICE_DESCRIPTION=$(cat <<EOF
 Appliance with preinstalled MinIO.
 
-This appliance installs the latest version of MinIO DEB from the official download mirror. If no parameters are defined
+This appliance installs the MinIO server from the DEB package of [Silo](https://github.com/pgsty/silo), the community
+maintained fork of MinIO (the upstream community edition is archived). If no parameters are defined
 in the template contextualization, the MinIO Environment Variable File will use the defaults defined [here]
 (https://min.io/docs/minio/linux/operations/install-deploy-manage/deploy-minio-single-node-single-drive.html#create-the-environment-variable-file).
 
@@ -83,7 +86,8 @@ ONEAPP_MINIO_MULTI="${ONEAPP_MINIO_MULTI:-NO}"
 
 ### Globals ##########################################################
 
-MINIO_VERSION="https://dl.min.io/server/minio/release/linux-amd64/archive/minio_20241002175041.0.0_amd64.deb"
+MINIO_VERSION="https://github.com/pgsty/silo/releases/download/RELEASE.2026-11-12T00-00-00Z/silo_20261112000000.0.0-1PGSTY_amd64.deb"
+MINIO_SHA256="232f59133179547a9dce6844dfbe41f222b5fe3eb53ba1d0a3904bb88c3eabcf"
 CERTGEN_VERSION="https://github.com/minio/certgen/releases/download/v1.2.1/certgen_1.2.1_linux_amd64.deb"
 
 MINIO_CERTS_DIR=""
@@ -290,6 +294,11 @@ install_minio_server()
     msg info "Install MinIO"
     wget ${MINIO_VERSION} -O minio.deb
 
+    if ! echo "${MINIO_SHA256}  minio.deb" | sha256sum -c - ; then
+        msg error "MinIO server package checksum mismatch"
+        exit 1
+    fi
+
     if ! dpkg -i minio.deb ; then
         msg error "Error installing MinIO server"
         exit 1
@@ -325,10 +334,10 @@ create_enable_systemd_service()
     cat > /usr/lib/systemd/system/minio.service <<'EOF'
 [Unit]
 Description=MinIO
-Documentation=https://min.io/docs/minio/linux/index.html
+Documentation=https://silo.pgsty.com/docs/
 Wants=network-online.target
 After=network-online.target
-AssertFileIsExecutable=/usr/local/bin/minio
+AssertFileIsExecutable=/usr/bin/silo
 
 [Service]
 WorkingDirectory=/usr/local
@@ -339,7 +348,7 @@ ProtectProc=invisible
 
 EnvironmentFile=-/etc/default/minio
 ExecStartPre=/bin/bash -c "if [ -z \"${MINIO_VOLUMES}\" ]; then echo \"Variable MINIO_VOLUMES not set in /etc/default/minio\"; exit 1; fi"
-ExecStart=/usr/local/bin/minio server $MINIO_OPTS $MINIO_VOLUMES
+ExecStart=/usr/bin/silo server $MINIO_OPTS $MINIO_VOLUMES
 
 # MinIO RELEASE.2023-05-04T21-44-30Z adds support for Type=notify (https://www.freedesktop.org/software/systemd/man/systemd.service.html#Type=)
 # This may improve systemctl setups where other services use `After=minio.server`
