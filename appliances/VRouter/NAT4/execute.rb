@@ -50,6 +50,9 @@ module NAT4
 
             # Add MASQUERADE rules (SNAT to an address or to the VIP, if configured).
             bash ERB.new(<<~IPTABLES, trim_mode: '-').result(binding)
+                <%- arp_announce_nics(snat).each do |nic| -%>
+                sysctl -w net.ipv4.conf.<%= nic %>.arp_announce=2
+                <%- end -%>
                 iptables -t nat -F NAT4-MASQ
                 <%- local_returns(nat4_vars[:masq], snat).each do |match| -%>
                 iptables -t nat -A NAT4-MASQ -m addrtype --src-type LOCAL <%= match %>-j RETURN
@@ -68,6 +71,13 @@ module NAT4
         end
 
         toggle [:save, :reload]
+    end
+
+    # NOTE: The NICs that SNAT to ONEAPP_VNF_NAT4_SNAT_ADDRESS. The address is local, so with the default
+    #       arp_announce the ARP requests for forwarded packets would carry it as sender. It is outside the
+    #       subnet of the link and a gateway may ignore them. 2 -> always use an address of the NIC.
+    def arp_announce_nics(snat)
+        ONEAPP_VNF_NAT4_SNAT_ADDRESS.to_s.strip.empty? ? [] : snat.keys
     end
 
     # NOTE: The matches of the RETURN rules for locally generated traffic, each with a trailing space.
