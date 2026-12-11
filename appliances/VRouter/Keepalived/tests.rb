@@ -134,6 +134,14 @@ RSpec.describe self do
         ENV['ONEAPP_VNF_KEEPALIVED_ETH0_VRID'] = '30'
 
         ENV['ETH0_GATEWAY'] = '10.2.30.1'
+        ENV['ETH0_ROUTES'] = [
+            '172.22.224.0/19 via 10.2.30.1',
+            ' 172.23.0.0/16   via  10.2.30.1',
+            '172.24.0.0/99 via 10.2.30.1',
+            '172.25.0.0/16 via 999.2.30.1',
+            "172.26.0.0/16 via 10.2.30.1\n}"
+        ].join(',')
+        ENV['ETH1_ROUTES'] = '172.27.0.0/16 via 10.2.31.1'
 
         ENV['ONEAPP_VROUTER_ETH0_VIP0'] = '10.2.30.69'
         ENV['ONEAPP_VROUTER_ETH0_VIP1'] = '10.2.30.86'
@@ -192,6 +200,8 @@ RSpec.describe self do
                 }
                 virtual_routes {
                     0.0.0.0/0 via 10.2.30.1
+                    172.22.224.0/19 via 10.2.30.1 dev eth0
+                    172.23.0.0/16 via 10.2.30.1 dev eth0
                 }
             }
             vrrp_instance ETH3 {
@@ -500,6 +510,75 @@ RSpec.describe self do
             end
         end
     end
+    it 'should use standalone mode only without a requested VIP or IPv4 VRRP interface' do
+        clear_env
+        ENV['ETH0_IP6'] = 'fd77:1::1'
+        ENV['ETH1_IP6'] = 'fd77:2::1'
+        ENV['ETH2_IP'] = '192.0.2.1'
+        ENV['ETH2_VROUTER_MANAGEMENT'] = 'YES'
+
+        load './main.rb'
+        allow(Service::Keepalived).to receive(:detect_nics).and_return(%w[eth0 eth1 eth2])
+        clear_vars Service::Keepalived
+
+        expect(Service::Keepalived.standalone?).to be true
+
+        ENV['ETH1_VROUTER_IP6'] = 'invalid'
+        expect(Service::Keepalived.standalone?).to be false
+
+        ENV.delete('ETH1_VROUTER_IP6')
+        ENV.delete('ETH2_VROUTER_MANAGEMENT')
+        clear_vars Service::Keepalived
+
+        expect(Service::Keepalived.standalone?).to be false
+    end
+
+    it 'should render IPv6 routes on the floating uplink with an IPv6-only VRRP interface' do
+        clear_env
+
+        ENV['VROUTER_KEEPALIVED_ID'] = '30'
+        ENV['ETH0_IP6'] = 'fd77:1::2'
+        ENV['ETH0_ROUTES'] = 'fd77:9::/64 via fe80::9'
+        ENV['ETH1_VROUTER_IP6'] = 'fd77:2::1'
+        ENV['ETH1_IP6_PREFIX_LENGTH'] = '80'
+        ENV['ETH1_IP6_GATEWAY'] = 'fe80::1'
+        ENV['ETH1_ROUTES'] = [
+            'fd77:3::/64 via fe80::1',
+            'fd77:4::/64 via fd77:2::ff',
+            'fd77:5::/129 via fe80::1',
+            'fd77:6::/64 via 192.0.2.1',
+            "fd77:8::/64 via fe80::1\n}",
+            '192.0.2.0/24 via 172.16.0.1'
+        ].join(',')
+
+        load './main.rb'
+        allow(Service::Keepalived).to receive(:detect_nics).and_return(%w[eth0 eth1])
+        allow(Service::Keepalived).to receive(:ip_link_set_up)
+        allow(Service::Keepalived).to receive(:toggle)
+
+        clear_vars Service::Keepalived
+
+        Dir.mktmpdir do |dir|
+            Service::Keepalived.configure basedir: dir
+            conf = File.read("#{dir}/conf.d/vrrp.conf")
+            expect(conf.scan(/^vrrp_instance (\S+)/).flatten).to eq ['ETH0_6']
+            expect(conf).to include('fd77:2::1/80 dev eth1 preferred_lft 0')
+            routes = conf[/virtual_routes \{([^}]+)\}/, 1].lines.map(&:strip).reject(&:empty?)
+            expect(routes).to eq [
+                '::/0 via fe80::1 dev eth1 metric 1024',
+                'fd77:3::/64 via fe80::1 dev eth1 metric 1024',
+                'fd77:4::/64 via fd77:2::ff dev eth1 metric 1024'
+            ]
+
+            ENV['ETH1_ROUTES'] = '0:0:0:0::/0 via fe80::2'
+            clear_vars Service::Keepalived
+            Service::Keepalived.configure basedir: dir
+            conf = File.read("#{dir}/conf.d/vrrp.conf")
+            routes = conf[/virtual_routes \{([^}]+)\}/, 1].lines.map(&:strip).reject(&:empty?)
+            expect(routes).to eq ['::/0 via fe80::2 dev eth1 metric 1024']
+        end
+    end
+
     it 'should render vrrp.conf with an IPv6 instance in the sync group' do
         clear_env
 
