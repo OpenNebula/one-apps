@@ -260,6 +260,8 @@ def detect_vips
             acc["eth#{$1}"]["ETH#{$1}_VIP0"] ||= append_pfxlen($1, v)
         when /^ETH(\d+)_VROUTER_IP6$/
             next unless usable_vip?($1, name, v)
+            prefix = env("ETH#{$1}_IP6_PREFIX_LENGTH", '64')
+            v = "#{v}/#{prefix}" if !v.include?('/') && valid_ipv6_vip?("#{v}/#{prefix}")
             acc["eth#{$1}"] ||= {}
             acc["eth#{$1}"]["ETH#{$1}_VIP_IP6"] = append_pfxlen($1, v)
         when /^ONEAPP_VROUTER_ETH(\d+)_VIP(\d+)$/

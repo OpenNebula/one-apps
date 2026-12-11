@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative '../Keepalived/main.rb'
 require_relative 'execute.rb'
 
 module Service
@@ -38,7 +39,22 @@ module Failover
     def configure
         msg :info, 'Failover::configure'
 
-        toggle [:enable, :start]
+        if Service::Keepalived.standalone?
+            toggle [:stop, :disable]
+            down(wait: false)
+            save_state 'STANDALONE'
+
+            if env('ONEAPP_VNF_ROUTER6_ENABLED', 'NO')
+                puts bash 'rc-service one-router6 start'
+            end
+        else
+            if load_state[:state] == 'STANDALONE'
+                puts bash 'rc-service one-router6 stop'
+                save_state 'UNKNOWN'
+            end
+
+            toggle [:enable, :start]
+        end
     end
 
     def toggle(operations)

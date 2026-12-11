@@ -37,21 +37,36 @@ module Keepalived
                 vips:       @vips[nic]&.values || [],
                 extra_vips: [],
                 noip:       !@nics.include?(nic),
+                noip6:      env("#{nic.upcase}_IP6", nil).nil? && env("#{nic.upcase}_IP6_ULA", nil).nil?,
                 gw:         env("#{nic.upcase}_GATEWAY", ''),
                 gw_default: false,
-                routes:     []
+                routes4:    [],
+                routes6:    []
             }
         end.then do |vars|
             vars[:by_nic].each do |nic, opt|
-                # one-context installs routes for NICs with a regular IPv4 address.
+                # one-context installs routes for NICs with a regular address of that family.
                 if opt[:noip] && opt[:vips].any? { |vip| !vip.include?(':') }
-                    opt[:routes] = ipv4_routes(nic)
+                    opt[:routes4] = static_routes(nic, :ipv4)
+                end
+                if opt[:noip6] && opt[:vips].any? { |vip| vip.include?(':') }
+                    opt[:routes6] = static_routes(nic, :ipv6)
+                    gateway = env("#{nic.upcase}_IP6_GATEWAY", env("#{nic.upcase}_GATEWAY6", ''))
+                    if !gateway.empty? && !gateway.include?('/') && valid_ipv6_vip?(gateway)
+                        opt[:gw6] = gateway
+                    end
                 end
                 vars[:by_vrid][opt[:vrid]] ||= {}
                 vars[:by_vrid][opt[:vrid]][nic] = opt
             end
             unless ((nic, _) = vars[:by_nic].find { |_, opt| opt[:noip] && !opt[:gw].empty? }).nil?
                 vars[:by_nic][nic][:gw_default] = true
+            end
+            if (uplink = vars[:by_nic].find { |_, opt| opt[:gw6] })
+                nic, opt = uplink
+                unless vars[:by_vrid][opt[:vrid]].values.any? { |n| n[:routes6].any? { |r| r.start_with?('::/0 ') } }
+                    opt[:routes6].unshift("::/0 via #{opt[:gw6]} dev #{nic}")
+                end
             end
             unless ((nic, addr) = snat_address).nil?
                 vars[:by_nic][nic][:extra_vips] << "#{addr}/32"
@@ -60,19 +75,21 @@ module Keepalived
         end
     end
 
-    def ipv4_routes(nic)
+    def static_routes(nic, family)
         env("#{nic.upcase}_ROUTES", '').split(',').each_with_object([]) do |route, routes|
-            match = /\A([0-9.]+(?:\/[0-9]{1,2})?)[ \t]+via[ \t]+([0-9.]+)\z/.match(route.strip)
+            match = /\A([0-9A-Fa-f:.]+(?:\/[0-9]{1,3})?)[ \t]+via[ \t]+([0-9A-Fa-f:.]+)\z/.match(route.strip)
             next unless match
 
             begin
-                IPAddr.new(match[1])
-                IPAddr.new(match[2])
+                destination = IPAddr.new(match[1])
+                gateway = IPAddr.new(match[2])
+                next unless destination.family == gateway.family && destination.ipv6? == (family == :ipv6)
             rescue IPAddr::Error
                 next
             end
 
-            routes << "#{match[1]} via #{match[2]} dev #{nic}"
+            prefix = family == :ipv6 && destination.prefix.zero? ? '::/0' : match[1]
+            routes << "#{prefix} via #{match[2]} dev #{nic}"
         end
     end
 
@@ -163,21 +180,18 @@ module Keepalived
             vrrp_sync_group VRouter {
                 group {
             <%- keepalived_vars[:by_vrid].each do |_, nics| -%>
-            <%- unless ((k, _) = nics.find { |_, opt| !opt[:skip] && !opt[:noip] }).nil? -%>
-            <%- if ipv4_instance?(nics) -%>
-                    <%= k.upcase %>
+            <%- if ipv4_instance?(nics) && (nic = vrrp_nic(nics, :ipv4)) -%>
+                    <%= nic.first.upcase %>
             <%- end -%>
-            <%- unless group_vips(nics, :ipv6).empty? -%>
-                    <%= k.upcase %>_6
-            <%- end -%>
+            <%- if !group_vips(nics, :ipv6).empty? && (nic = vrrp_nic(nics, :ipv6)) -%>
+                    <%= nic.first.upcase %>_6
             <%- end -%>
             <%- end -%>
                 }
             }<%- -%>
 
             <%- keepalived_vars[:by_vrid].each do |vrid, nics| -%>
-            <%- unless ((k, v) = nics.find { |_, opt| !opt[:skip] && !opt[:noip] }).nil? -%>
-            <%- if ipv4_instance?(nics) -%>
+            <%- if ipv4_instance?(nics) && ((k, v) = vrrp_nic(nics, :ipv4)) -%>
             vrrp_instance <%= k.upcase %> {
                 state             BACKUP
                 interface         <%= k.downcase %>
@@ -201,7 +215,7 @@ module Keepalived
             <%- if opt[:gw_default] -%>
                     0.0.0.0/0 via <%= opt[:gw] %>
             <%- end -%>
-            <%- opt[:routes].each do |route| -%>
+            <%- opt[:routes4].each do |route| -%>
                     <%= route %>
             <%- end -%>
             <%- end -%>
@@ -215,7 +229,7 @@ module Keepalived
             <%- end -%>
             }
             <%- end -%>
-            <%- unless group_vips(nics, :ipv6).empty? -%>
+            <%- if !group_vips(nics, :ipv6).empty? && ((k, v) = vrrp_nic(nics, :ipv6)) -%>
             vrrp_instance <%= k.upcase %>_6 {
                 state             BACKUP
                 interface         <%= k.downcase %>
@@ -229,9 +243,20 @@ module Keepalived
                     <%= vip %> dev <%= nic.downcase %> preferred_lft 0
             <%- end -%>
             <%- end -%>
-                }
-            }
+                }<%- -%>
+            <%- unless nics.values.all? { |opt| opt[:routes6].empty? } -%>
+
+                virtual_routes {
+            <%- nics.each_value do |opt| -%>
+            <%- opt[:routes6].each do |route| -%>
+            <%- # Set the kernel's default IPv6 metric explicitly so Keepalived can delete the route. -%>
+                    <%= route %> metric 1024
             <%- end -%>
+            <%- end -%>
+                }<%- -%>
+            <%- end -%>
+
+            }
             <%- end -%>
             <%- end -%>
             <%- end -%>
@@ -250,6 +275,21 @@ module Keepalived
         #       Re-configure can be triggered by direct context changes
         #       or for example a NIC hotplug.
         toggle [:enable, :restart]
+    end
+
+    def standalone?
+        # A requested VIP still requires failover if its VRRP instance could not be configured.
+        vip_requested = ENV.any? do |name, value|
+            !value.empty? && name.match?(/\A(?:ETH\d+_VROUTER_IP6?|ONEAPP_VROUTER_ETH\d+_VIP\d+)\z/)
+        end
+
+        !vip_requested && !vrrp_nic(parse_env[:by_nic], :ipv4)
+    end
+
+    def vrrp_nic(nics, family)
+        # IPv6 VRRP can also use the link-local address on an IPv4 NIC.
+        nics.find { |_, opt| !opt[:skip] && !opt[:noip] } ||
+            (family == :ipv6 && nics.find { |_, opt| !opt[:skip] && !opt[:noip6] })
     end
 
     # The VIPs of one address family of all the NICs of a VRRP group.

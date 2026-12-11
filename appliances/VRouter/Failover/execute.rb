@@ -175,10 +175,10 @@ module Failover
         puts bash 'rc-update -v -u ||:', terminate: false
     end
 
-    def down
+    def down(wait: true)
         msg :debug, ":DOWN (pid = #{Process.pid})"
 
-        wait_ready :standby
+        wait_ready :standby if wait
 
         12.times do |attempt|
             services = bash 'rc-status --nocolor --format ini --servicelist', terminate: false
