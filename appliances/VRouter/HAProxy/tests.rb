@@ -107,9 +107,9 @@ RSpec.describe self do
             frontend lb0_1234
                 mode tcp
                 bind 10.2.10.69:1234
-                default_backend lb0_1234
+                default_backend lb0_1234_be
 
-            backend lb0_1234
+            backend lb0_1234_be
                 mode tcp
                 balance roundrobin
                 option tcp-check
@@ -119,9 +119,9 @@ RSpec.describe self do
             frontend lb1_4321
                 mode tcp
                 bind 10.2.10.69:4321
-                default_backend lb1_4321
+                default_backend lb1_4321_be
 
-            backend lb1_4321
+            backend lb1_4321_be
                 mode tcp
                 balance roundrobin
                 option tcp-check
@@ -246,9 +246,9 @@ RSpec.describe self do
             frontend lb0_6969
                 mode tcp
                 bind 10.2.11.86:6969
-                default_backend lb0_6969
+                default_backend lb0_6969_be
 
-            backend lb0_6969
+            backend lb0_6969_be
                 mode tcp
                 balance roundrobin
                 option tcp-check
@@ -259,9 +259,9 @@ RSpec.describe self do
             frontend lb1_8686
                 mode tcp
                 bind 10.2.11.86:8686
-                default_backend lb1_8686
+                default_backend lb1_8686_be
 
-            backend lb1_8686
+            backend lb1_8686_be
                 mode tcp
                 balance roundrobin
                 option tcp-check
@@ -410,9 +410,9 @@ RSpec.describe self do
             frontend lb0_5432
                 mode tcp
                 bind 10.2.11.86:5432
-                default_backend lb0_5432
+                default_backend lb0_5432_be
 
-            backend lb0_5432
+            backend lb0_5432_be
                 mode tcp
                 balance roundrobin
                 option tcp-check
@@ -422,9 +422,9 @@ RSpec.describe self do
             frontend lb1_4321
                 mode tcp
                 bind 10.2.11.86:4321
-                default_backend lb1_4321
+                default_backend lb1_4321_be
 
-            backend lb1_4321
+            backend lb1_4321_be
                 mode tcp
                 balance roundrobin
                 option tcp-check
@@ -516,9 +516,9 @@ RSpec.describe self do
           frontend lb0_6969
               mode tcp
               bind 10.2.11.86:6969
-              default_backend lb0_6969
+              default_backend lb0_6969_be
 
-          backend lb0_6969
+          backend lb0_6969_be
               mode tcp
               balance roundrobin
               option tcp-check
@@ -573,9 +573,9 @@ RSpec.describe self do
             frontend lb0_80
                 mode tcp
                 bind fd77:1::f0:80
-                default_backend lb0_80
+                default_backend lb0_80_be
 
-            backend lb0_80
+            backend lb0_80_be
                 mode tcp
                 balance roundrobin
                 option tcp-check
@@ -585,9 +585,9 @@ RSpec.describe self do
             frontend lb1_443
                 mode tcp
                 bind fd77:1::f0:443
-                default_backend lb1_443
+                default_backend lb1_443_be
 
-            backend lb1_443
+            backend lb1_443_be
                 mode tcp
                 balance roundrobin
                 option tcp-check
@@ -637,9 +637,9 @@ RSpec.describe self do
             frontend lb0_80
                 mode tcp
                 bind 10.2.10.69:80
-                default_backend lb0_80
+                default_backend lb0_80_be
 
-            backend lb0_80
+            backend lb0_80_be
                 mode tcp
                 balance roundrobin
                 option tcp-check
@@ -648,9 +648,9 @@ RSpec.describe self do
             frontend lb1_80
                 mode tcp
                 bind fd77:1::f0:80
-                default_backend lb1_80
+                default_backend lb1_80_be
 
-            backend lb1_80
+            backend lb1_80_be
                 mode tcp
                 balance roundrobin
                 option tcp-check
@@ -741,9 +741,9 @@ RSpec.describe self do
             frontend lb0_6969
                 mode tcp
                 bind fd77:1::f0:6969
-                default_backend lb0_6969
+                default_backend lb0_6969_be
 
-            backend lb0_6969
+            backend lb0_6969_be
                 mode tcp
                 balance roundrobin
                 option tcp-check
@@ -797,9 +797,9 @@ RSpec.describe self do
             frontend lb1_80
                 mode tcp
                 bind fd77:1::f0:80
-                default_backend lb1_80
+                default_backend lb1_80_be
 
-            backend lb1_80
+            backend lb1_80_be
                 mode tcp
                 balance roundrobin
                 option tcp-check
