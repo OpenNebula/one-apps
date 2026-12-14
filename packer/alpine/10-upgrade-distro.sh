@@ -15,9 +15,6 @@ EOF
 apk update
 apk upgrade
 
-apk --no-cache add fio
-if [ "${DIST_VER}" -ge 321 ] 2>/dev/null; then
-    apk --no-cache add jc
-fi
+apk --no-cache add fio jc
 
 sync
