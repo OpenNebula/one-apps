@@ -84,6 +84,44 @@ RSpec.describe self do
         Service::Router6.configure
     end
 
+    context 'without a VRRP instance' do
+        before do
+            require_relative '../Failover/main.rb'
+            allow(Service::Keepalived).to receive(:standalone?).and_return(true)
+        end
+
+        it 'should start opted-in IPv6 forwarding after stopping failover' do
+            ENV['ONEAPP_VNF_ROUTER6_ENABLED'] = 'YES'
+
+            expect(Service::Failover).to receive(:toggle).with(%i[stop disable]).ordered
+            expect(Service::Failover).to receive(:down).with(wait: false).ordered
+            expect(Service::Failover).to receive(:save_state).with('STANDALONE').ordered
+            expect(Service::Failover).to receive(:bash).with('rc-service one-router6 start').ordered
+
+            Service::Failover.configure
+        end
+
+        it 'should leave IPv6 forwarding stopped when it is disabled' do
+            expect(Service::Failover).to receive(:toggle).with(%i[stop disable])
+            expect(Service::Failover).to receive(:down).with(wait: false)
+            expect(Service::Failover).to receive(:save_state).with('STANDALONE')
+            expect(Service::Failover).not_to receive(:bash)
+
+            Service::Failover.configure
+        end
+
+        it 'should stop standalone forwarding before handing control to VRRP again' do
+            allow(Service::Keepalived).to receive(:standalone?).and_return(false)
+            allow(Service::Failover).to receive(:load_state).and_return(state: 'STANDALONE')
+
+            expect(Service::Failover).to receive(:bash).with('rc-service one-router6 stop').ordered
+            expect(Service::Failover).to receive(:save_state).with('UNKNOWN').ordered
+            expect(Service::Failover).to receive(:toggle).with(%i[enable start]).ordered
+
+            Service::Failover.configure
+        end
+    end
+
     # NOTE: The failover service starts and stops the routing services on the VRRP master, so a service
     #       that is not in its table never runs.
     it 'should be started by the failover service when it is enabled' do
