@@ -533,6 +533,22 @@ RSpec.describe self do
         expect(Service::Keepalived.standalone?).to be false
     end
 
+    it 'prefers the floating IPv6 prefix and supports legacy contexts' do
+        clear_env
+        load './main.rb'
+
+        ENV['ETH1_VROUTER_IP6'] = 'fd77:2::1'
+        ENV['ETH1_IP6_PREFIX_LENGTH'] = '64'
+        ENV['ETH1_VROUTER_IP6_PREFIX_LENGTH'] = '80'
+        expect(detect_vips['eth1']['ETH1_VIP_IP6']).to eq 'fd77:2::1/80'
+
+        ENV.delete('ETH1_IP6_PREFIX_LENGTH')
+        expect(detect_vips['eth1']['ETH1_VIP_IP6']).to eq 'fd77:2::1/80'
+
+        ENV.delete('ETH1_VROUTER_IP6_PREFIX_LENGTH')
+        expect(detect_vips['eth1']['ETH1_VIP_IP6']).to eq 'fd77:2::1/64'
+    end
+
     it 'should render IPv6 routes on the floating uplink with an IPv6-only VRRP interface' do
         clear_env
 
