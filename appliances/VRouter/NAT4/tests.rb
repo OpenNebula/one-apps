@@ -283,6 +283,38 @@ RSpec.describe self do
             end
         end
 
+        # NOTE: The SNAT address is local, so by default the kernel uses it as the sender of the ARP requests
+        #       for forwarded packets. It is outside the subnet of the link and a gateway may ignore them.
+        context 'with ARP on the SNAT interfaces' do
+            let(:flush) { 'iptables -t nat -F NAT4-MASQ' }
+
+            def arp_and_flush
+                @scripts.flat_map(&:lines).map(&:strip).grep(/arp_announce|-F NAT4-MASQ/)
+            end
+
+            it 'should keep the SNAT address out of ARP requests, before the SNAT rules are added' do
+                masq_rules(address: '203.0.113.10')
+
+                expect(arp_and_flush).to eq [
+                    'sysctl -w net.ipv4.conf.eth0.arp_announce=2',
+                    'sysctl -w net.ipv4.conf.eth1.arp_announce=2',
+                    flush
+                ]
+            end
+
+            {
+                'MASQUERADE'             => {},
+                'SNAT to the VIP'        => { snat: 'YES' },
+                'an address it rejected' => { address: '192.168.1.77' }
+            }.each do |name, args|
+                it "should leave ARP alone with #{name}" do
+                    masq_rules(**args) { ENV['ONEAPP_VROUTER_ETH1_VIP0'] = '192.168.1.99' }
+
+                    expect(arp_and_flush).to eq [flush]
+                end
+            end
+        end
+
         # NOTE: The address is only SNATed to when Keepalived owns it (same helper), otherwise a packet for it
         #       without a conntrack entry would loop between the router and the upstream.
         context 'when Keepalived does not own the address' do

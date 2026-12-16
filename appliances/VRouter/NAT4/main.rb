@@ -37,6 +37,7 @@ module NAT4
     #     answer on it there, the same exposure as the VIP.
     #   - ONEAPP_VNF_NAT4_SNAT_ADDRESS wins over ONEAPP_VNF_NAT4_SNAT_TO_VIP.
     # The upstream must route the address to the VIP and must not have it on-link (ARP).
+    # The NICs that SNAT to it get arp_announce=2, so the router's ARP requests never carry it as sender.
     ONEAPP_VNF_NAT4_SNAT_ADDRESS = env :ONEAPP_VNF_NAT4_SNAT_ADDRESS, ''
 
     # YES -> the router's own traffic is SNATed too. By default none of it is, because SNAT rewrites the VRRP
