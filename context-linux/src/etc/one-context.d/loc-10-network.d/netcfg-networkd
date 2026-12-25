@@ -211,6 +211,25 @@ EOT
     echo ""
 }
 
+gen_gateway6_conf()
+{
+    if [ -n "$ip6_gateway" ]; then
+        echo "Gateway=${ip6_gateway}"
+
+        # Mark the default route as on-link. The gateway always lives in the
+        # NIC's own subnet, but systemd-networkd (e.g. systemd 259 on Ubuntu
+        # 26.04) refuses to install an IPv6 default route when the same
+        # gateway is already reachable via another link - it then keeps the
+        # interface stuck in the 'configuring' state. GatewayOnLink skips
+        # that reachability check.
+        echo "GatewayOnLink=yes"
+
+        if [ -n "$ip6_metric" ]; then
+            echo "Metric=${ip6_metric}"
+        fi
+    fi
+}
+
 gen_iface6_conf()
 {
     cat <<EOT
@@ -236,21 +255,7 @@ EOT
 [Route]
 EOT
 
-    if [ -n "$ip6_gateway" ]; then
-        echo "Gateway=${ip6_gateway}"
-
-        # Mark the default route as on-link. The gateway always lives in the
-        # NIC's own subnet, but systemd-networkd (e.g. systemd 259 on Ubuntu
-        # 26.04) refuses to install an IPv6 default route when the same
-        # gateway is already reachable via another link - it then keeps the
-        # interface stuck in the 'configuring' state. GatewayOnLink skips
-        # that reachability check.
-        echo "GatewayOnLink=yes"
-
-        if [ -n "$ip6_metric" ]; then
-            echo "Metric=${ip6_metric}"
-        fi
-    fi
+    gen_gateway6_conf
 
     if [ -n "$ip6_ula" ]; then
         cat <<EOT
@@ -268,6 +273,11 @@ gen_alias6_conf()
 [Address]
 Address=${ip6}/${ip6_prefix_length:-64}
 EOT
+
+    if [ -n "$ip6_gateway" ]; then
+        echo "[Route]"
+        gen_gateway6_conf
+    fi
 
     echo ""
 }

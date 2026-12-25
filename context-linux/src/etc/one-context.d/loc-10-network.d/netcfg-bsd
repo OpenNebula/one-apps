@@ -279,6 +279,10 @@ gen_alias6_conf()
         echo "ifconfig_${dev}_alias${alias_num}=\"inet6 ${ip6_ula} prefixlen 64\""
         alias_num=$((alias_num + 1))
     fi
+
+    if [ -n "${ip6_gateway}" ]; then
+        echo "ipv6_defaultrouter=\"${ip6_gateway}\"" >> /etc/rc.conf.d/routing
+    fi
 }
 
 gen_network_configuration()

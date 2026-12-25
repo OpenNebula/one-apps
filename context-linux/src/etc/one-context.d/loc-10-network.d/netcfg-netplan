@@ -185,27 +185,42 @@ EOT
     fi
 
     if [ -n "${ip6_gateway}" ] && { [ -z "${ip6_method}" ] || [ "${ip6_method}" = 'static' ]; }; then
-        cat <<EOT
+        gen_gateway6_conf
+        has_ip6_default='yes'
+    fi
+
+    for _nic_alias in $(get_interface_alias "$_iface"); do
+        setup_ip6adr_vars "$_nic_alias"
+        setup_alias_vars "$_nic_alias"
+
+        if [ -n "${ip6_gateway}" ]; then
+            gen_gateway6_conf
+        fi
+    done
+}
+
+gen_gateway6_conf()
+{
+    cat <<EOT
         - to: "::/0"
           via: ${ip6_gateway}
 EOT
 
-        # on-link, networkd only: systemd-networkd (systemd 259, Ubuntu 26.04)
-        # otherwise leaves the interface stuck 'configuring'. NetworkManager
-        # must NOT get it - the kernel rejects an on-link IPv6 default route,
-        # silently dropping it.
-        if [ "${NETCFG_NETPLAN_RENDERER}" = 'networkd' ] ; then
-            echo "          on-link: true"
-        fi
+    # on-link, networkd only: systemd-networkd (systemd 259, Ubuntu 26.04)
+    # otherwise leaves the interface stuck 'configuring'. NetworkManager
+    # must NOT get it - the kernel rejects an on-link IPv6 default route,
+    # silently dropping it.
+    if [ "${NETCFG_NETPLAN_RENDERER}" = 'networkd' ] ; then
+        echo "          on-link: true"
+    fi
 
-        # Force default Linux IPv6 metric (man 8 route) to override
-        # automatic metrics calculation done by NetworkManager and unify
-        # behavior among different renderers.
-        ip6_metric=${ip6_metric:-1}
+    # Force default Linux IPv6 metric (man 8 route) to override
+    # automatic metrics calculation done by NetworkManager and unify
+    # behavior among different renderers.
+    ip6_metric=${ip6_metric:-1}
 
-        if [ -n "${ip6_metric}" ] ; then
-            echo "          metric: ${ip6_metric}"
-        fi
+    if [ -n "${ip6_metric}" ] ; then
+        echo "          metric: ${ip6_metric}"
     fi
 }
 

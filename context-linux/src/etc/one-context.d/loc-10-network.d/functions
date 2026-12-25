@@ -519,6 +519,15 @@ setup_ip6adr_vars()
     [ -z "$ip6_prefix_length" ] && ip6_prefix_length=64
 }
 
+# arg: <interface/alias>
+setup_ip6gw_vars()
+{
+    export ip6_gateway=$(get_iface_var "$1" "IP6_GATEWAY")
+
+    # backward compatibility
+    [ -z "$ip6_gateway" ] && ip6_gateway=$(get_iface_var "$1" "GATEWAY6")
+}
+
 # arg: <interface>
 setup_iface_vars()
 {
@@ -532,13 +541,9 @@ setup_iface_vars()
     export dns=$(get_dns "$1")
     export search_domains=$(get_search_domain "$1")
     export method=$(get_iface_var "$1" "METHOD")
-    export ip6_gateway=$(get_iface_var "$1" "IP6_GATEWAY")
     export ip6_metric=$(get_iface_var "$1" "IP6_METRIC")
     export ip6_method=$(get_iface_var "$1" "IP6_METHOD")
     export static_routes=$(get_iface_var "$1" "ROUTES")
-
-    # backward compatibility
-    [ -z "$ip6_gateway" ] && ip6_gateway=$(get_iface_var "$1" "GATEWAY6")
 
     # defaults
     [ -z "$ip6_metric" ] && ip6_metric="${metric}"
@@ -547,13 +552,51 @@ setup_iface_vars()
 
     setup_ipadr_vars "$1"
     setup_ip6adr_vars "$1"
+    setup_ip6gw_vars "$1"
+
+    # flag if the IPv6 default route isn't left to the NIC aliases
+    export has_ip6_default=''
+
+    case "${ip6_method}" in
+        ''|static)
+            [ -n "${ip6}" ] && [ -n "${ip6_gateway}" ] && has_ip6_default='yes'
+            ;;
+        *)
+            # auto, dhcp - from router advertisements, skip - up to the user
+            has_ip6_default='yes'
+            ;;
+    esac
 }
 
+# NOTE: must be called after setup_ip6adr_vars
 # arg: <alias>
 setup_alias_vars()
 {
     export external=$(get_iface_var "$1" "EXTERNAL")
     export detach=$(get_iface_var "$1" "DETACH")
+
+    # There is only one IPv6 default route per NIC. If the NIC doesn't have
+    # its own, it's provided by the first configured alias with a gateway.
+    ip6_gateway=''
+
+    if [ -n "${has_ip6_default}" ] || [ -z "${ip6}" ] || \
+       [ -n "${detach}" ] || is_true "${external}";
+    then
+        return 0
+    fi
+
+    setup_ip6gw_vars "$1"
+
+    if [ -n "${ip6_gateway}" ]; then
+        has_ip6_default='yes'
+
+        # metric of the NIC is used unless alias has its own
+        _alias_metric=$(get_iface_var "$1" "IP6_METRIC")
+        [ -z "${_alias_metric}" ] && _alias_metric=$(get_iface_var "$1" "METRIC")
+        [ -n "${_alias_metric}" ] && ip6_metric="${_alias_metric}"
+    fi
+
+    return 0
 }
 
 get_nameservers()

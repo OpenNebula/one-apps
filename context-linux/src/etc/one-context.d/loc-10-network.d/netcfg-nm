@@ -180,6 +180,18 @@ gen_alias_conf()
     nmcli con mod "${dev}" +ipv4.addresses "${ip}/${cidr}"
 }
 
+gen_metric6_conf()
+{
+    if [ -n "$ip6_metric" ]; then
+        nmcli con mod "${dev}" ipv6.route-metric "${ip6_metric}"
+    else
+        # Force default Linux IPv6 metric (man 8 route) to override
+        # automatic metrics calculation done by NetworkManager and unify
+        # behavior among different renderers.
+        nmcli con mod "${dev}" ipv6.route-metric "1"
+    fi
+}
+
 gen_iface6_conf()
 {
     nmcli con mod "${dev}" ipv6.method manual \
@@ -195,14 +207,7 @@ gen_iface6_conf()
         nmcli con mod "${dev}" ipv6.gateway ""
     fi
 
-    if [ -n "$ip6_metric" ]; then
-        nmcli con mod "${dev}" ipv6.route-metric "${ip6_metric}"
-    else
-        # Force default Linux IPv6 metric (man 8 route) to override
-        # automatic metrics calculation done by NetworkManager and unify
-        # behavior among different renderers.
-        nmcli con mod "${dev}" ipv6.route-metric "1"
-    fi
+    gen_metric6_conf
 
     # We need this to ensure link-local address has expected form
     nmcli con mod "${dev}" ipv6.addr-gen-mode eui64
@@ -218,10 +223,33 @@ reset_iface6()
 
 gen_alias6_conf()
 {
-    nmcli con mod "${dev}" +ipv6.addresses "${ip6}/${ip6_prefix_length:-64}"
+    if [ -n "$ip6_gateway" ]; then
+        # IPv4-only NIC has method "ignore", which refuses any address
+        nmcli con mod "${dev}" ipv6.method manual \
+            +ipv6.addresses "${ip6}/${ip6_prefix_length:-64}" \
+            ipv6.gateway "${ip6_gateway}"
+
+        gen_metric6_conf
+    else
+        nmcli con mod "${dev}" +ipv6.addresses "${ip6}/${ip6_prefix_length:-64}"
+    fi
 
     if [ -n "$ip6_ula" ]; then
         nmcli con mod "${dev}" +ipv6.addresses "${ip6_ula}/64"
+    fi
+}
+
+reset_alias6_conf()
+{
+    _method6=$(nmcli --field ipv6.method con show "${dev}" | awk '{print $2}')
+
+    # method "manual" without addresses is refused, so it has to be changed
+    # together with the rest in a single command
+    if [ "${_method6}" = "manual" ]; then
+        nmcli con mod "${dev}" ipv6.method ignore \
+            ipv6.route-metric "" \
+            ipv6.gateway "" \
+            ipv6.addresses ""
     fi
 }
 
@@ -312,7 +340,12 @@ gen_network_configuration()
 
         case "${ip6_method}" in
             ''|static)
-                [ -n "${ip6}" ] && gen_iface6_conf
+                if [ -n "${ip6}" ]; then
+                    gen_iface6_conf
+                else
+                    # cleanup any leftover from an alias
+                    reset_alias6_conf
+                fi
                 ;;
             auto)
                 gen_dhcp6_conf

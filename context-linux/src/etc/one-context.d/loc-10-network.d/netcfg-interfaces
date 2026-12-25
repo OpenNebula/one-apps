@@ -362,6 +362,25 @@ EOT
             ;;
     esac
 
+    if [ -n "${ip6_gateway}" ]; then
+        case "${os_id}" in
+            alpine)
+                # Unlike the NIC's static configuration, router advertisements
+                # aren't disabled here. The "gateway" option on Alpine fails
+                # on already existing default route, we better configure it
+                # via up script.
+                echo "  up ip -6 route replace default via ${ip6_gateway} dev ${dev}${ip6_metric:+ metric ${ip6_metric}}"
+                ;;
+            debian|ubuntu|devuan)
+                echo "  gateway ${ip6_gateway}"
+
+                if [ -n "${ip6_metric}" ]; then
+                    echo "  metric ${ip6_metric}"
+                fi
+                ;;
+        esac
+    fi
+
     echo ""
 
     if [ -n "${ip6_ula}" ]; then
