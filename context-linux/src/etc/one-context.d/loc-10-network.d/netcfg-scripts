@@ -188,6 +188,19 @@ NETMASK${alias_num}="${mask}"
 EOT
 }
 
+gen_gateway6_conf()
+{
+    if [ -n "${ip6_gateway}" ]; then
+        if [ "${config_path}" = "/etc/sysconfig/network" ]; then
+            echo "default ${ip6_gateway} - ${dev} ${ip6_metric:+metric ${ip6_metric}}" \
+                >> "/etc/sysconfig/network/ifroute-${dev}"
+        else
+            echo "default via ${ip6_gateway} dev ${dev} ${ip6_metric:+metric ${ip6_metric}}" \
+                >> "${config_path}/route6-${dev}"
+        fi
+    fi
+}
+
 gen_iface6_conf()
 {
     if is_net_suse; then
@@ -229,15 +242,7 @@ EOT
         fi
     fi
 
-    if [ -n "${ip6_gateway}" ]; then
-        if [ "${config_path}" = "/etc/sysconfig/network" ]; then
-            echo "default ${ip6_gateway} - ${dev} ${ip6_metric:+metric ${ip6_metric}}" \
-                >> "/etc/sysconfig/network/ifroute-${dev}"
-        else
-            echo "default via ${ip6_gateway} dev ${dev} ${ip6_metric:+metric ${ip6_metric}}" \
-                >> "${config_path}/route6-${dev}"
-        fi
-    fi
+    gen_gateway6_conf
 }
 
 gen_dhcp6_conf()
@@ -304,6 +309,8 @@ gen_alias6_conf()
             ipv6addr_secondaries="${ipv6addr_secondaries} ${ip6_ula}/64"
         fi
     fi
+
+    gen_gateway6_conf
 }
 
 gen_network_configuration()
